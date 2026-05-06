@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏯 Tower of Hanoi · 3D Learning Game</title>
+    <style>
+        /* 全局样式 - 响应式布局 + 渐变背景 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial Rounded MT Bold', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #87CEEB, #E6E6FA);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            perspective: 1000px; /* 3D透视核心 */
+        }
+
+        /* 标题样式 */
+        .game-title {
+            font-size: 2.2rem;
+            color: #2c3e50;
+            margin: 10px 0;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        /* 控制面板 */
+        .control-panel {
+            background: rgba(255,255,255,0.9);
+            padding: 15px 25px;
+            border-radius: 15px;
+            margin: 15px 0;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 1rem;
+            color: #34495e;
+            font-weight: bold;
+        }
+
+        input[type="number"], input[type="range"] {
+            padding: 8px;
+            border: 2px solid #3498db;
+            border-radius: 8px;
+            outline: none;
+            width: 80px;
+        }
+
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 10px;
+            background: #3498db;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+        }
+
+        button:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .moves-count {
+            font-size: 1.1rem;
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        /* 游戏棋盘 - 3D容器 */
+        .game-board {
+            width: 90%;
+            max-width: 900px;
+            height: 400px;
+            background: rgba(255,255,255,0.8);
+            border-radius: 20px;
+            margin: 20px 0;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            padding: 20px;
+            position: relative;
+            transform-style: preserve-3d;
+            transform: rotateX(15deg);
+        }
+
+        /* 柱子样式 - 3D圆柱效果 */
+        .peg {
+            width: 120px;
+            height: 280px;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .peg::before {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 250px;
+            background: linear-gradient(90deg, #8B4513, #D2691E, #8B4513);
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+            z-index: 1;
+        }
+
+        .peg::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            width: 25px;
+            height: 10px;
+            background: #D2691E;
+            border-radius: 50%;
+            z-index: 2;
+        }
+
+        .peg:hover {
+            transform: translateZ(20px);
+        }
+
+        /* 圆盘样式 - 3D彩虹渐变 */
+        .disk {
+            height: 30px;
+            border-radius: 15px;
+            margin: 2px 0;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            position: relative;
+            z-index: 10;
+            transition: all 0.3s ease;
+            cursor: grab;
+            transform-style: preserve-3d;
+        }
+
+        .disk::before {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 5%;
+            width: 90%;
+            height: 12px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 10px;
+        }
+
+        /* 彩虹配色 */
+        .disk-1 { width: 60px; background: linear-gradient(#ff6b6b, #ff5252); }
+        .disk-2 { width: 85px; background: linear-gradient(#ffd93d, #ffc107); }
+        .disk-3 { width: 110px; background: linear-gradient(#4facfe, #00f2fe); }
+        .disk-4 { width: 135px; background: linear-gradient(#667eea, #764ba2); }
+        .disk-5 { width: 160px; background: linear-gradient(#56ab2f, #a8e063); }
+        .disk-6 { width: 170px; background: linear-gradient(#ff9a9e, #fad0c4); }
+        .disk-7 { width: 175px; background: linear-gradient(#a8edea, #fed6e3); }
+        .disk-8 { width: 180px; background: linear-gradient(#2c3e50, #4ca1af); }
+
+        /* 选中状态 */
+        .disk.selected {
+            transform: translateY(-30px) translateZ(50px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+            cursor: grabbing;
+        }
+
+        /* 警告与胜利提示 */
+        .message {
+            height: 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-align: center;
+            margin: 10px 0;
+            border-radius: 10px;
+            padding: 8px 20px;
+        }
+
+        .warning {
+            color: #e74c3c;
+            background: rgba(255,255,255,0.9);
+            animation: shakeWarning 0.5s ease-in-out;
+        }
+
+        .success {
+            color: #27ae60;
+            background: rgba(255,255,255,0.9);
+            animation: glowWin 1.5s infinite alternate;
+        }
+
+        /* 3D动画关键帧 */
+        @keyframes shakeWarning {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        @keyframes glowWin {
+            from { box-shadow: 0 0 10px #f1c40f; }
+            to { box-shadow: 0 0 30px #f1c40f, 0 0 50px #ffeb3b; }
+        }
+
+        @keyframes diskFloat {
+            0% { transform: translateY(0) translateZ(0); }
+            50% { transform: translateY(-40px) translateZ(60px); }
+            100% { transform: translateY(0) translateZ(0); }
+        }
+
+        /* 响应式适配 */
+        @media (max-width: 768px) {
+            .game-title { font-size: 1.8rem; }
+            .game-board { height: 350px; }
+            .peg { width: 80px; }
+            .disk { height: 25px; }
+        }
+    </style>
+</head>
+<body>
+    <h1 class="game-title">🏯 Tower of Hanoi 3D</h1>
+
+    <!-- 控制面板 -->
+    <div class="control-panel">
+        <div class="control-group">
+            <label for="diskCount">圆盘数量:</label>
+            <input type="number" id="diskCount" min="3" max="8" value="3">
+            <input type="range" id="diskSlider" min="3" max="8" value="3">
+        </div>
+        <div class="control-group">
+            <button id="resetBtn">重置游戏</button>
+            <button id="autoSolveBtn">自动求解</button>
+        </div>
+        <div class="control-group">
+            <span class="moves-count">步数: <span id="moves">0</span></span>
+        </div>
+    </div>
+
+    <!-- 游戏棋盘 -->
+    <div class="game-board">
+        <div class="peg" data-peg="0"></div>
+        <div class="peg" data-peg="1"></div>
+        <div class="peg" data-peg="2"></div>
+    </div>
+
+    <!-- 提示信息 -->
+    <div id="message" class="message"></div>
+
+    <script>
+        // 游戏核心状态管理（数组+对象）
+        class HanoiGame {
+            constructor() {
+                this.gameState = {
+                    disksCount: 3,
+                    pegs: [[], [], []], // 栈结构：数组末尾为顶部圆盘
+                    moves: 0,
+                    isAutoSolving: false,
+                    selectedPeg: null,
+                    selectedDisk: null,
+                    isGameWon: false
+                };
+                this.init();
+                this.bindEvents();
+            }
+
+            // 初始化游戏
+            init() {
+                this.resetGame();
+            }
+
+            // 重置游戏（使用spread克隆数组）
+            resetGame() {
+                this.gameState.moves = 0;
+                this.gameState.isAutoSolving = false;
+                this.gameState.selectedPeg = null;
+                this.gameState.selectedDisk = null;
+                this.gameState.isGameWon = false;
+                
+                // 生成初始圆盘栈（push方法）
+                const initialPeg = [];
+                for (let i = this.gameState.disksCount; i >= 1; i--) {
+                    initialPeg.push(i);
+                }
+                this.gameState.pegs = [initialPeg, [], []];
+                
+                this.updateUI();
+                this.render();
+                this.showMessage("游戏重置！点击顶部圆盘开始移动", "success");
+            }
+
+            // 渲染圆盘到DOM
+            render() {
+                const pegs = document.querySelectorAll('.peg');
+                // forEach遍历渲染所有柱子
+                pegs.forEach((pegEl, index) => {
+                    pegEl.innerHTML = '';
+                    const disks = this.gameState.pegs[index];
+                    
+                    // forEach遍历渲染所有圆盘
+                    disks.forEach(diskSize => {
+                        const disk = document.createElement('div');
+                        disk.className = `disk disk-${diskSize}`;
+                        disk.dataset.size = diskSize;
+                        disk.addEventListener('click', () => this.selectDisk(index));
+                        pegEl.appendChild(disk);
+                    });
+                });
+            }
+
+            // 选择圆盘
+            selectDisk(pegIndex) {
+                if (this.gameState.isAutoSolving || this.gameState.isGameWon) return;
+
+                const peg = this.gameState.pegs[pegIndex];
+                if (peg.length === 0) return;
+
+                const topDisk = peg[peg.length - 1];
+
+                // 取消选中
+                if (this.gameState.selectedPeg === pegIndex) {
+                    this.gameState.selectedPeg = null;
+                    this.gameState.selectedDisk = null;
+                    this.render();
+                    return;
+                }
+
+                // 选中新圆盘
+                this.gameState.selectedPeg = pegIndex;
+                this.gameState.selectedDisk = topDisk;
+                this.render();
+
+                // 高亮选中的圆盘
+                const selectedDiskEl = document.querySelectorAll('.peg')[pegIndex].querySelector(`.disk-${topDisk}`);
+                selectedDiskEl.classList.add('selected');
+            }
+
+            // 移动圆盘
+            moveDisk(toPegIndex) {
+                const fromPeg = this.gameState.pegs[this.gameState.selectedPeg];
+                const toPeg = this.gameState.pegs[toPegIndex];
+
+                // 移动验证
+                if (!this.isValidMove(fromPeg, toPeg)) {
+                    this.showMessage("❌ 不能把大圆盘放在小圆盘上！", "warning");
+                    this.gameState.selectedPeg = null;
+                    this.gameState.selectedDisk = null;
+                    this.render();
+                    return;
+                }
+
+                // 执行移动（pop+push数组方法）
+                const disk = fromPeg.pop();
+                toPeg.push(disk);
+                this.gameState.moves++;
+
+                // 重置选中状态
+                this.gameState.selectedPeg = null;
+                this.gameState.selectedDisk = null;
+
+                // 更新界面
+                this.updateUI();
+                this.render();
+
+                // 检查胜利
+                if (this.checkWin()) {
+                    this.gameState.isGameWon = true;
+                    this.showMessage(`🎉 恭喜通关！总步数：${this.gameState.moves}`, "success");
+                }
+            }
+
+            // 验证移动合法性
+            isValidMove(fromPeg, toPeg) {
+                if (fromPeg.length === 0) return false;
+                if (toPeg.length === 0) return true;
+                const topDisk = fromPeg[fromPeg.length - 1];
+                const targetTop = toPeg[toPeg.length - 1];
+                return topDisk < targetTop;
+            }
+
+            // 检查胜利条件
+            checkWin() {
+                const targetPeg = this.gameState.pegs[2];
+                return targetPeg.length === this.gameState.disksCount;
+            }
+
+            // 自动求解（递归算法）
+            async autoSolve() {
+                if (this.gameState.isAutoSolving || this.gameState.isGameWon) return;
+                
+                this.gameState.isAutoSolving = true;
+                this.disableControls(true);
+                this.showMessage("⏳ 正在自动求解...", "success");
+
+                // 递归求解函数
+                const solve = async (n, from, to, temp) => {
+                    if (n === 0) return;
+                    await solve(n - 1, from, temp, to);
+                    this.moveDiskAuto(from, to);
+                    await this.delay(800);
+                    await solve(n - 1, temp, to, from);
+                };
+
+                await solve(this.gameState.disksCount, 0, 2, 1);
+                
+                this.gameState.isAutoSolving = false;
+                this.disableControls(false);
+            }
+
+            // 自动移动圆盘
+            moveDiskAuto(from, to) {
+                const disk = this.gameState.pegs[from].pop();
+                this.gameState.pegs[to].push(disk);
+                this.gameState.moves++;
+                this.updateUI();
+                this.render();
+            }
+
+            // 延迟函数
+            delay(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+
+            // 更新UI
+            updateUI() {
+                document.getElementById('moves').textContent = this.gameState.moves;
+            }
+
+            // 显示提示信息
+            showMessage(text, type) {
+                const msgEl = document.getElementById('message');
+                msgEl.textContent = text;
+                msgEl.className = `message ${type}`;
+                setTimeout(() => msgEl.className = 'message', 3000);
+            }
+
+            // 禁用/启用控制
+            disableControls(isDisabled) {
+                document.getElementById('resetBtn').disabled = isDisabled;
+                document.getElementById('autoSolveBtn').disabled = isDisabled;
+                document.getElementById('diskCount').disabled = isDisabled;
+                document.getElementById('diskSlider').disabled = isDisabled;
+            }
+
+            // 绑定所有事件
+            bindEvents() {
+                // 圆盘数量输入
+                const countInput = document.getElementById('diskCount');
+                const slider = document.getElementById('diskSlider');
+                
+                countInput.addEventListener('change', () => {
+                    let val = parseInt(countInput.value);
+                    val = Math.max(3, Math.min(8, val));
+                    countInput.value = val;
+                    slider.value = val;
+                    this.gameState.disksCount = val;
+                    this.resetGame();
+                });
+
+                slider.addEventListener('input', () => {
+                    const val = parseInt(slider.value);
+                    countInput.value = val;
+                    this.gameState.disksCount = val;
+                    this.resetGame();
+                });
+
+                // 重置按钮
+                document.getElementById('resetBtn').addEventListener('click', () => this.resetGame());
+
+                // 自动求解按钮
+                document.getElementById('autoSolveBtn').addEventListener('click', () => this.autoSolve());
+
+                // 柱子点击事件
+                document.querySelectorAll('.peg').forEach((peg, index) => {
+                    peg.addEventListener('click', () => {
+                        if (this.gameState.selectedPeg !== null && !this.gameState.isAutoSolving) {
+                            this.moveDisk(index);
+                        }
+                    });
+                });
+            }
+        }
+
+        // 启动游戏
+        window.addEventListener('DOMContentLoaded', () => new HanoiGame());
+    </script>
+</body>
+</html>
